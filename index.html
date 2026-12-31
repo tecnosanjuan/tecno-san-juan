@@ -38,6 +38,9 @@ h2{font-size:30px;letter-spacing:-1px;margin:8px 0}.muted{color:var(--muted);fon
 .stock{font-size:10px;color:var(--mint);font-weight:800;letter-spacing:1px;margin:0 0 10px;text-transform:uppercase}
 .product.sold{opacity:.68}.product.sold:after{content:"AGOTADO";position:absolute;top:24px;right:-33px;transform:rotate(35deg);background:#b83d48;color:white;font-size:11px;font-weight:900;letter-spacing:1px;padding:8px 42px}
 .product.sold .buy{background:#39424d;color:#aeb8c4;cursor:not-allowed}
+.product{cursor:pointer}.product .buyrow,.product .admin{cursor:default}
+.detail-overlay{display:none;position:fixed;inset:0;z-index:25;background:#05080deF;padding:18px;overflow:auto}.detail-box{width:min(1000px,100%);margin:3vh auto;background:#111923;border:1px solid #344252;border-radius:22px;padding:22px}.detail-layout{display:grid;grid-template-columns:1.05fr .95fr;gap:28px}.detail-main{height:410px;background:#f5f6f8;border-radius:16px;display:grid;place-items:center;overflow:hidden}.detail-main img{width:100%;height:100%;object-fit:contain;padding:12px}.thumbs{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.thumb{width:76px;height:76px;border:2px solid transparent;background:#f5f6f8;border-radius:10px;padding:3px;cursor:pointer;overflow:hidden}.thumb.active{border-color:var(--mint)}.thumb img{width:100%;height:100%;object-fit:contain}.detail-info{padding:8px 0}.detail-info h2{font-size:30px;margin:10px 0}.detail-price{font-size:32px;color:var(--mint);font-weight:950;margin:18px 0}.detail-desc{color:var(--muted);line-height:1.7;font-size:14px}.detail-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+@media(max-width:700px){.detail-layout{grid-template-columns:1fr}.detail-main{height:300px}.detail-box{padding:14px}.detail-info h2{font-size:24px}}
 .admin{margin-top:10px;border-top:1px solid var(--line);padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .admin small{color:var(--muted);font-size:10px}.stockbtn{background:#252f3b;color:#dbe3ed;border:1px solid #3a4654;border-radius:8px;padding:7px 9px;font-size:10px;font-weight:800;cursor:pointer}
 .note{font-size:11px;color:#8592a2;line-height:1.5;margin-top:18px}
@@ -68,6 +71,7 @@ footer{border-top:1px solid var(--line);padding:25px 0;color:var(--muted);font-s
 <p class="note">Las fotografías son imágenes ilustrativas de referencia; el aspecto, color o presentación pueden variar según el lote. Confirmá disponibilidad antes de comprar.</p>
 </div></section>
 <section id="contacto"><div class="wrap banner"><div><div class="kicker">¿Tenés una consulta?</div><h2>Estamos para ayudarte.</h2><p>Escribinos y consultá por stock, entregas y medios de pago.</p></div><div class="contact"><button class="btn" onclick="openAdmin()">⚙ Administrar</button><a class="btn" href="https://wa.me/5492645858120" target="_blank" rel="noopener">WhatsApp ↗</a><a class="btn outline" href="https://instagram.com/tecno.san_juan" target="_blank" rel="noopener">Instagram ↗</a></div></div></section>
+<div id="productDetail" class="detail-overlay" onclick="if(event.target===this)closeProductDetail()"><div class="detail-box"><div class="detail-top"><div class="kicker">Detalle del producto</div><button class="stockbtn" onclick="closeProductDetail()">Volver al catálogo ✕</button></div><div class="detail-layout"><div><div class="detail-main"><img id="detailMainImg" src="" alt="Foto del producto"></div><div class="thumbs" id="detailThumbs"></div></div><div class="detail-info"><div class="stock" id="detailStock">Disponible</div><h2 id="detailName"></h2><div class="detail-price" id="detailPrice"></div><p class="detail-desc" id="detailDesc"></p><div style="display:flex;gap:10px;align-items:center;margin-top:24px"><input class="qty" id="detailQty" type="number" min="1" max="20" value="1" aria-label="Cantidad"><button class="btn" id="detailBuy" onclick="orderFromDetail()">Consultar por WhatsApp</button></div><p class="note">Consultá disponibilidad y coordiná tu pedido directamente con nosotros.</p></div></div></div></div>
 <div id="adminModal" style="display:none;position:fixed;inset:0;z-index:30;background:#000b;padding:18px;overflow:auto">
  <div style="max-width:760px;margin:5vh auto;background:#111923;border:1px solid #344252;border-radius:20px;padding:22px;color:#f5f7fb">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div class="kicker">Panel privado</div><h2 style="margin:7px 0">Administrar tienda</h2></div><button class="stockbtn" onclick="closeAdmin()">Cerrar ✕</button></div>
@@ -119,17 +123,33 @@ function productData(p){return {...p,...(edits[p.id]||{})}}
 function render(){
  const q=(document.getElementById('search').value||'').toLowerCase();
  document.getElementById('grid').innerHTML=products.map(productData).filter(p=>p.name.toLowerCase().includes(q)).map(p=>{
-  const isSold=!!sold[p.id];
-  return `<article class="product ${isSold?'sold':''}">
-   <div class="photo"><img src="${p.img}" alt="${p.name}" loading="lazy" onerror="this.style.display='none';this.parentElement.style.background='#e9edf1';this.parentElement.innerHTML='<span style=&quot;color:#25313c;font-size:14px;font-weight:800&quot;>Foto del producto</span>'"></div>
+  const isSold=!!sold[p.id];const cover=(p.gallery&&p.gallery.length?p.gallery[0]:p.img)||'';
+  return `<article class="product ${isSold?'sold':''}" data-product-id="${p.id}" role="button" tabindex="0" aria-label="Ver ${p.name}">
+   <div class="photo"><img src="${cover}" alt="${p.name}" loading="lazy" onerror="this.style.display='none';this.parentElement.style.background='#e9edf1';this.parentElement.innerHTML='<span style=&quot;color:#25313c;font-size:14px;font-weight:800&quot;>Foto del producto</span>'"></div>
    <div class="stock">${isSold?'Agotado':'Disponible'}</div><h3>${p.name}</h3><div class="desc">${p.desc}</div><div class="price">${money(p.price)}</div>
-   <div class="buyrow"><input class="qty" id="qty-${p.id}" type="number" min="1" max="20" value="1" aria-label="Cantidad de ${p.name}" ${isSold?'disabled':''}>
-   <button class="buy" onclick="order('${p.id}')" ${isSold?'disabled':''}>${isSold?'Agotado':'Pedir por WhatsApp'}</button></div>
+   <div class="buyrow"><button class="buy" type="button">Ver producto</button></div>
   </article>`;
  }).join('');
 }
-function order(id){
- const p=productData(products.find(x=>x.id===id));const el=document.getElementById('qty-'+id);
+function productImages(p){const arr=(p.gallery&&p.gallery.length?p.gallery:[p.img]).filter(Boolean);return arr.length?arr:[''];}
+let currentDetailId=null,currentGalleryIndex=0;
+function openProduct(id){
+ const base=products.find(x=>x.id===id);if(!base)return;const p=productData(base);currentDetailId=id;currentGalleryIndex=0;
+ document.getElementById('detailName').textContent=p.name;document.getElementById('detailPrice').textContent=money(p.price);document.getElementById('detailDesc').textContent=p.desc||'Consultá por más información.';
+ document.getElementById('detailQty').value=1;document.getElementById('detailStock').textContent=sold[id]?'Agotado':'Disponible';
+ document.getElementById('detailBuy').disabled=!!sold[id];document.getElementById('detailBuy').textContent=sold[id]?'Producto agotado':'Consultar por WhatsApp';
+ renderDetailGallery(productImages(p));document.getElementById('productDetail').style.display='block';document.body.style.overflow='hidden';
+}
+function renderDetailGallery(images){
+ const main=document.getElementById('detailMainImg');main.src=images[currentGalleryIndex]||'';main.style.display=images[currentGalleryIndex]?'block':'none';
+ document.getElementById('detailThumbs').innerHTML=images.map((src,i)=>`<button class="thumb ${i===currentGalleryIndex?'active':''}" onclick="showDetailImage(${i})" aria-label="Ver foto ${i+1}"><img src="${src}" alt="Foto ${i+1}"></button>`).join('');
+}
+function showDetailImage(i){const p=productData(products.find(x=>x.id===currentDetailId));currentGalleryIndex=i;renderDetailGallery(productImages(p));}
+function closeProductDetail(){document.getElementById('productDetail').style.display='none';document.body.style.overflow='';currentDetailId=null;}
+function orderFromDetail(){if(currentDetailId)order(currentDetailId,'detailQty');}
+
+function order(id,qtyId=null){
+ const p=productData(products.find(x=>x.id===id));const el=document.getElementById(qtyId||('qty-'+id));
  const qty=Math.max(1,Math.min(20,parseInt(el.value)||1));
  if(sold[id])return;
  const msg=`Hola Tecno San Juan! Quiero pedir ${qty} x ${p.name}. Precio unitario: ${money(p.price)}. Total: ${money(p.price*qty)}. ¿Hay disponibilidad?`;
@@ -147,7 +167,7 @@ function buildAdmin(){
   const d=productData(p),out=!!sold[p.id];
   return `<div style="border:1px solid #2b3745;border-radius:12px;padding:13px;margin:10px 0;display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;align-items:center">
    <div><b style="font-size:13px">${p.name}</b><div class="muted" style="margin-top:5px">${out?'Actualmente agotado':'Actualmente disponible'}</div><img src="${d.img}" alt="Vista previa ${p.name}" style="width:92px;height:72px;object-fit:contain;background:#eef1f4;border-radius:8px;margin-top:8px"></div>
-   <div style="display:flex;flex-direction:column;gap:7px"><label class="muted" for="price-${p.id}">Precio ($)</label><input id="price-${p.id}" type="number" min="0" step="100" value="${d.price}" style="width:100%;padding:9px;border-radius:8px;border:1px solid #3a4654;background:#090f16;color:white"><label class="muted" for="photo-${p.id}">Cambiar foto</label><input id="photo-${p.id}" type="file" accept="image/*" onchange="uploadProductPhoto('${p.id}',this)" style="width:100%;font-size:11px;color:#dbe3ed"><button class="stockbtn" onclick="adminToggle('${p.id}')">${out?'Marcar disponible':'Marcar agotado'}</button>${p.custom?`<button class="stockbtn" style="color:#ff9da5" onclick="deleteProduct('${p.id}')">Eliminar producto</button>`:''}</div>
+   <div style="display:flex;flex-direction:column;gap:7px"><label class="muted" for="price-${p.id}">Precio ($)</label><input id="price-${p.id}" type="number" min="0" step="100" value="${d.price}" style="width:100%;padding:9px;border-radius:8px;border:1px solid #3a4654;background:#090f16;color:white"><label class="muted" for="photo-${p.id}">Cambiar foto principal</label><input id="photo-${p.id}" type="file" accept="image/*" onchange="uploadProductPhoto('${p.id}',this)" style="width:100%;font-size:11px;color:#dbe3ed"><label class="muted" for="gallery-${p.id}">Agregar fotos (hasta 4 en total)</label><input id="gallery-${p.id}" type="file" accept="image/*" multiple onchange="uploadProductGallery('${p.id}',this)" style="width:100%;font-size:11px;color:#dbe3ed"><small class="muted">Fotos cargadas: ${(d.gallery&&d.gallery.length)|| (d.img?1:0)}</small><button class="stockbtn" onclick="adminToggle('${p.id}')">${out?'Marcar disponible':'Marcar agotado'}</button>${p.custom?`<button class="stockbtn" style="color:#ff9da5" onclick="deleteProduct('${p.id}')">Eliminar producto</button>`:''}</div>
   </div>`;
  }).join('');
 }
@@ -183,12 +203,24 @@ function uploadProductPhoto(id,input){
    const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
    const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);
    const data=canvas.toDataURL('image/jpeg',0.78);
-   edits[id]={...(edits[id]||{}),img:data};
+   edits[id]={...(edits[id]||{}),img:data,gallery:[data]};
    try{localStorage.setItem(dataKey,JSON.stringify(edits));render();buildAdmin();alert('Foto actualizada. Se guardó en este navegador.');}
    catch(e){delete edits[id].img;alert('No se pudo guardar la foto: el almacenamiento del navegador está lleno. Probá con una imagen más liviana.');}
   };img.onerror=()=>alert('No se pudo abrir esa imagen.');img.src=reader.result;
  };reader.readAsDataURL(file);
 }
+async function uploadProductGallery(id,input){
+ const files=Array.from(input.files||[]);if(!files.length)return;
+ const current=productData(products.find(p=>p.id===id));let gallery=(current.gallery&&current.gallery.length?current.gallery:[current.img]).filter(Boolean);
+ if(gallery.length+files.length>4){alert('Cada producto puede tener hasta 4 fotos. Ya tiene '+gallery.length+'.');input.value='';return;}
+ try{
+  for(const file of files){if(!file.type.startsWith('image/'))continue;const data=await resizeImage(file);gallery.push(data);}
+  edits[id]={...(edits[id]||{}),gallery};if(!edits[id].img)edits[id].img=gallery[0];
+  localStorage.setItem(dataKey,JSON.stringify(edits));render();buildAdmin();alert('Fotos agregadas. Se guardaron en este navegador.');
+ }catch(e){alert('No se pudieron guardar las fotos. Probá con imágenes más livianas.');}
+ input.value='';
+}
+function resizeImage(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=reject;reader.onload=()=>{const img=new Image();img.onerror=reject;img.onload=()=>{const max=900,scale=Math.min(1,max/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',0.76));};img.src=reader.result;};reader.readAsDataURL(file);});}
 function adminToggle(id){sold[id]=!sold[id];localStorage.setItem(stockKey,JSON.stringify(sold));buildAdmin();render()}
 function saveAdmin(){
  products.forEach(p=>{const value=Number(document.getElementById('price-'+p.id).value);if(Number.isFinite(value)&&value>=0){edits[p.id]={...(edits[p.id]||{}),price:value}}});
@@ -196,6 +228,10 @@ function saveAdmin(){
 }
 function logoutAdmin(){document.getElementById('adminContent').style.display='none';document.getElementById('adminLogin').style.display='block';document.getElementById('adminPin').value='';document.getElementById('pinError').textContent=''}
 document.getElementById('search').addEventListener('input',render);
+// Apertura de fichas mediante delegación de eventos (funciona también en los botones internos).
+const productGrid=document.getElementById('grid');
+productGrid.addEventListener('click',function(event){const card=event.target.closest('[data-product-id]');if(card)openProduct(card.dataset.productId);});
+productGrid.addEventListener('keydown',function(event){if((event.key==='Enter'||event.key===' ')&&event.target.matches('[data-product-id]')){event.preventDefault();openProduct(event.target.dataset.productId);}});
 render();
 </script>
 </body></html>
