@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090b10">
-<title>Tecno San Juan | catalogo</title>
+<title>Tecno San Juan | Tienda online</title>
 <style>
 :root{--bg:#090b10;--card:#121923;--line:#273342;--txt:#f5f7fb;--muted:#a7b1c0;--mint:#8bf0c5;--dark:#07130e}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 80% 0,#1c3440 0,transparent 34%),var(--bg);color:var(--txt);font-family:Inter,system-ui,Segoe UI,sans-serif}
@@ -73,8 +73,17 @@ footer{border-top:1px solid var(--line);padding:25px 0;color:var(--muted);font-s
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div class="kicker">Panel privado</div><h2 style="margin:7px 0">Administrar tienda</h2></div><button class="stockbtn" onclick="closeAdmin()">Cerrar ✕</button></div>
   <div id="adminLogin" style="margin-top:20px"><p class="muted">Ingresá tu PIN para gestionar productos, precios y disponibilidad.</p><input id="adminPin" type="password" placeholder="PIN de administrador" style="padding:12px;border-radius:9px;border:1px solid #3a4654;background:#090f16;color:white;width:100%;max-width:260px"><button class="btn" style="margin-left:8px" onclick="loginAdmin()">Entrar</button><p id="pinError" style="color:#ff8b93;font-size:12px"></p></div>
   <div id="adminContent" style="display:none;margin-top:18px">
-   <p class="muted">Los precios, el stock y las fotos se guardan en este navegador y se reflejan en el catálogo que abras aquí. Elegí una imagen desde tu computadora en “Cambiar foto”.</p>
-   <div id="adminRows"></div>
+   <p class="muted">Podés agregar productos, cambiar precios, fotos y disponibilidad. Los cambios se guardan solo en este navegador y dispositivo; no se publican automáticamente para otros visitantes.</p>
+   <div style="border:1px solid #2b3745;border-radius:14px;padding:15px;margin:14px 0 18px">
+    <h3 style="margin:0 0 12px">Agregar producto nuevo</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px">
+     <input id="newName" placeholder="Nombre del producto" style="padding:11px;border-radius:8px;border:1px solid #3a4654;background:#090f16;color:white">
+     <input id="newPrice" type="number" min="0" placeholder="Precio ($)" style="padding:11px;border-radius:8px;border:1px solid #3a4654;background:#090f16;color:white">
+     <input id="newDesc" placeholder="Descripción (opcional)" style="padding:11px;border-radius:8px;border:1px solid #3a4654;background:#090f16;color:white">
+    </div>
+    <button class="btn" style="margin-top:11px" onclick="addProduct()">＋ Agregar producto</button>
+   </div>
+   <h3>Productos de la tienda</h3><div id="adminRows"></div>
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><button class="btn" onclick="saveAdmin()">Guardar cambios</button><button class="btn outline" onclick="logoutAdmin()">Bloquear panel</button></div>
    <p class="note">Importante: este panel usa almacenamiento local del navegador. Las fotos también quedan guardadas solo en este navegador y dispositivo; no se sincronizan automáticamente con otros clientes ni con el sitio publicado. El PIN es una barrera básica, no una autenticación segura para una tienda publicada en internet. Para protegerlo de verdad y sincronizar varios dispositivos hace falta servidor y base de datos.</p>
   </div>
@@ -85,7 +94,7 @@ footer{border-top:1px solid var(--line);padding:25px 0;color:var(--muted);font-s
 <script>
 const PHONE='5492645858120';
 const ADMIN_PIN='2468'; // Cambiá este PIN en el código antes de compartir el archivo.
-const products=[
+const defaultProducts=[
 {id:'pro2',name:'AirPods Pro 2',price:25500,desc:'Auriculares inalámbricos · 2.ª generación',img:'https://www.apple.com/newsroom/images/2024/09/get-ready-to-upgrade-to-the-new-iphone-16-apple-watch-and-airpods-lineups/article/Apple-AirPods-Pro-2_inline.jpg.large_2x.jpg'},
 {id:'air3',name:'AirPods 3.ª generación',price:19500,desc:'Auriculares inalámbricos · 3.ª generación',img:'https://static.comet.it/b2c/public/e-cat/APL02929H/APL02929H-3.jpg'},
 {id:'stanley',name:'Vaso Stanley Quencher',price:25000,desc:'Vaso térmico estilo Quencher',img:'https://www.trappers.co.za/cdn/shop/files/Web_PNG_Square-The_Quencher_H2.O_FlowState_Tumbler_40OZ_-_Azure_-_Front.webp?v=1752587396&width=1214'},
@@ -97,6 +106,10 @@ const products=[
 {id:'cabezal',name:'Cabezal Apple',price:10000,desc:'Adaptador de corriente USB-C',img:'https://1818.com.ua/content/images/8/1000x1000l80mc0/apple-usb-c-power-adapter-20w-mhje3-87884877808998.jpeg'},
 {id:'pistolas',name:'Pistolas de agua',price:28000,desc:'Juguete de agua',img:'https://images.unsplash.com/photo-1530053969600-caed2596d242?auto=format&fit=crop&w=900&q=85'}
 ];
+const customKey='tsj_custom_products_v1';
+let customProducts=[];
+try{customProducts=JSON.parse(localStorage.getItem(customKey)||'[]')}catch(e){customProducts=[]}
+let products=[...defaultProducts,...customProducts];
 const stockKey='tsj_stock_v1', dataKey='tsj_product_data_v1';
 let sold={}, edits={};
 try{sold=JSON.parse(localStorage.getItem(stockKey)||'{}')}catch(e){sold={}}
@@ -134,9 +147,30 @@ function buildAdmin(){
   const d=productData(p),out=!!sold[p.id];
   return `<div style="border:1px solid #2b3745;border-radius:12px;padding:13px;margin:10px 0;display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:10px;align-items:center">
    <div><b style="font-size:13px">${p.name}</b><div class="muted" style="margin-top:5px">${out?'Actualmente agotado':'Actualmente disponible'}</div><img src="${d.img}" alt="Vista previa ${p.name}" style="width:92px;height:72px;object-fit:contain;background:#eef1f4;border-radius:8px;margin-top:8px"></div>
-   <div style="display:flex;flex-direction:column;gap:7px"><label class="muted" for="price-${p.id}">Precio ($)</label><input id="price-${p.id}" type="number" min="0" step="100" value="${d.price}" style="width:100%;padding:9px;border-radius:8px;border:1px solid #3a4654;background:#090f16;color:white"><label class="muted" for="photo-${p.id}">Cambiar foto</label><input id="photo-${p.id}" type="file" accept="image/*" onchange="uploadProductPhoto('${p.id}',this)" style="width:100%;font-size:11px;color:#dbe3ed"><button class="stockbtn" onclick="adminToggle('${p.id}')">${out?'Marcar disponible':'Marcar agotado'}</button></div>
+   <div style="display:flex;flex-direction:column;gap:7px"><label class="muted" for="price-${p.id}">Precio ($)</label><input id="price-${p.id}" type="number" min="0" step="100" value="${d.price}" style="width:100%;padding:9px;border-radius:8px;border:1px solid #3a4654;background:#090f16;color:white"><label class="muted" for="photo-${p.id}">Cambiar foto</label><input id="photo-${p.id}" type="file" accept="image/*" onchange="uploadProductPhoto('${p.id}',this)" style="width:100%;font-size:11px;color:#dbe3ed"><button class="stockbtn" onclick="adminToggle('${p.id}')">${out?'Marcar disponible':'Marcar agotado'}</button>${p.custom?`<button class="stockbtn" style="color:#ff9da5" onclick="deleteProduct('${p.id}')">Eliminar producto</button>`:''}</div>
   </div>`;
  }).join('');
+}
+
+
+function addProduct(){
+ const name=document.getElementById('newName').value.trim();
+ const price=Number(document.getElementById('newPrice').value);
+ const desc=document.getElementById('newDesc').value.trim()||'Producto disponible en Tecno San Juan';
+ if(!name){alert('Escribí el nombre del producto.');return;}
+ if(!Number.isFinite(price)||price<=0){alert('Ingresá un precio válido.');return;}
+ const id='custom-'+Date.now();
+ const item={id,name,price,desc,img:'',custom:true};
+ customProducts.push(item);products.push(item);
+ try{localStorage.setItem(customKey,JSON.stringify(customProducts));}
+ catch(e){customProducts.pop();products.pop();alert('No se pudo guardar. El almacenamiento del navegador está lleno.');return;}
+ document.getElementById('newName').value='';document.getElementById('newPrice').value='';document.getElementById('newDesc').value='';
+ render();buildAdmin();alert('Producto agregado. Ahora podés cargarle una foto en Cambiar foto.');
+}
+function deleteProduct(id){
+ if(!confirm('¿Eliminar este producto del catálogo?'))return;
+ customProducts=customProducts.filter(p=>p.id!==id);products=products.filter(p=>p.id!==id);
+ delete edits[id];delete sold[id];localStorage.setItem(customKey,JSON.stringify(customProducts));localStorage.setItem(dataKey,JSON.stringify(edits));localStorage.setItem(stockKey,JSON.stringify(sold));render();buildAdmin();
 }
 
 function uploadProductPhoto(id,input){
